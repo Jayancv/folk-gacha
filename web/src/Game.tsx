@@ -11,6 +11,7 @@ import { PackReadyToggle } from './app/push/PackReadyToggle';
 import { usePushNotifications } from './app/push/usePushNotifications';
 import { tabFromUrl } from './app/openTab';
 import { TabBar } from './app/TabBar';
+import { useTableReady } from './app/useTableReady';
 import { isReactScreen, useTabs } from './app/useTabs';
 import { EventBus } from './bridge/EventBus';
 import { GameEvents } from './bridge/events';
@@ -44,6 +45,9 @@ import { UserChip } from './screens/UserChip';
 export default function Game ({ me }: { me: Me })
 {
     const { tab, collectionOpened, switchTo, openNav, showCardsView } = useTabs();
+    // The table's loading bar is on screen: whatever goes over the table waits until it's gone.
+    const tableReady = useTableReady();
+    const tableLoading = !tableReady && !isReactScreen(tab);
     const pack = usePackTable(tab === 'PackOpen');
     // A tapped notification opens a tab: "/?tab=trades" when the app starts from it, or a
     // message from the service worker when the app was already open.
@@ -116,13 +120,13 @@ export default function Game ({ me }: { me: Me })
     const onTable = tab !== 'PackOpen' || pack.showcase ? null : pack.giftOnTable ? 'gift' : pack.packOnTable ? 'pack' : null;
     const tableButtons = tableActions(onTable, pack.revealed, me.dailyPack?.waiting ?? 0, me.giftsWaiting);
     // Offer installing while the player waits for tomorrow's pack: a natural moment, and no cards on the table to cover.
-    const waitingForPack = tab === 'PackOpen' && !pack.opened && !pack.showcase && me.dailyPack?.ready === false;
+    const waitingForPack = tab === 'PackOpen' && !tableLoading && !pack.opened && !pack.showcase && me.dailyPack?.ready === false;
 
     return (
         <div id="app">
             <PhaserGame />
 
-            {tab === 'PackOpen' && !pack.opened && (pack.showcase ? (
+            {tab === 'PackOpen' && !tableLoading && !pack.opened && (pack.showcase ? (
                 <ShowcasePanel ready={pack.showcase.ready} onDeal={pack.showcase.deal} />
             ) : (
                 <DailyPackPanel
@@ -167,7 +171,7 @@ export default function Game ({ me }: { me: Me })
             )}
             <ApiStatus />
             <UserChip me={me} onOpenProfile={() => setProfileOf(me.username)} onOpenHelp={() => setHelpOpen(true)} />
-            {tutorial.active && !profileOf && !helpOpen && (
+            {tutorial.active && !tableLoading && !profileOf && !helpOpen && (
                 <TutorialOverlay content={tutorial.content} number={tutorial.number} onNext={tutorial.next} onSkip={tutorial.skip} />
             )}
             {helpOpen && <Help onClose={() => setHelpOpen(false)} />}
