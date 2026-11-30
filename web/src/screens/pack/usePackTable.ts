@@ -8,6 +8,7 @@ import { PackOpenEvents } from '../../bridge/events';
 import { useBridgeEvent } from '../../bridge/useBridgeEvent';
 import { SHOWCASE, useShowcase } from '../../dev/useShowcase';
 import type { CardData } from '../../game/cards/model';
+import { loadSpiritArt } from '../../game/cards/spiritImages';
 import { CARDS_KEY } from '../collection/useCollection';
 import { LEADERBOARD_KEY } from '../leaderboard/useLeaderboard';
 import { PROFILE_KEY } from '../profile/useProfile';
@@ -63,6 +64,10 @@ export function usePackTable (active: boolean)
         setOpeningGift(true);
         setGiftError(null);
         const outcome = await openGifts();
+        if (outcome.ok)
+        {
+            await loadSpiritArt(outcome.cards); // usually preloaded (Game.tsx)
+        }
         setOpeningGift(false);
         if (outcome.ok)
         {
@@ -105,6 +110,10 @@ export function usePackTable (active: boolean)
         setClaiming(true);
         setClaimError(null);
         const outcome = await claimDailyPack();
+        if (outcome.ok)
+        {
+            await loadSpiritArt(outcome.cards); // usually preloaded (Game.tsx)
+        }
         setClaiming(false);
         if (outcome.ok)
         {
@@ -123,11 +132,12 @@ export function usePackTable (active: boolean)
         refreshMe();
     };
 
-    const dealShowcase = () =>
+    const dealShowcase = async () =>
     {
         if (showcase)
         {
             const cards = showcase();
+            await loadSpiritArt(cards);
             setPack({ cards, expiresAt: Infinity, revealed: [] });
             deal(cards);
         }
@@ -193,6 +203,6 @@ export function usePackTable (active: boolean)
         claim: () => void claim(),
         refreshMe,
         /** Dev ?showcase controls; null in the normal game. */
-        showcase: SHOWCASE ? { ready: showcase !== null, deal: dealShowcase } : null
+        showcase: SHOWCASE ? { ready: showcase !== null, deal: () => void dealShowcase() } : null
     };
 }

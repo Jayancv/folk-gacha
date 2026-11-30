@@ -17,6 +17,7 @@ import {
     focusLayout,
     GAP,
     isLevelUpMatch,
+    levelUpArt,
     LOCK_BADGE,
     LOCK_FAILURE,
     lockOf,
@@ -175,6 +176,16 @@ describe('focusLayout', () =>
     it('still fills the board when the focused card is gone (merged away)', () =>
     {
         expect(focusLayout('gone', [malu(1)], newest, 4).map(c => c.id)).toEqual(['m1', 'n0', 'n1', 'n2']);
+    });
+});
+
+describe('levelUpArt', () =>
+{
+    it('is the next level of cards that have a level-up partner', () =>
+    {
+        const cards = [makeCard(t('malu'), 1), makeCard(t('ura'), 1), makeCard(t('malu'), 1), makeCard(t('malu'), 2)];
+        expect(levelUpArt(cards)).toEqual([{ templateId: 'malu', level: 2 }, { templateId: 'malu', level: 2 }]);
+        expect(levelUpArt([makeCard(t('malu'), MAX_LEVEL), makeCard(t('malu'), MAX_LEVEL)])).toEqual([]);
     });
 });
 

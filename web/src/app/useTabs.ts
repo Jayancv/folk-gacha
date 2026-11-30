@@ -11,7 +11,7 @@ export type Tab = GameScene | ReactScreen;
 export const isReactScreen = (tab: Tab): tab is ReactScreen =>
     tab === 'Collection' || tab === 'Trades' || tab === 'Tournaments' || tab === 'Leaderboard';
 
-/** The open tab. Switching starts the Phaser scene, or sleeps the game loop under a React screen. */
+/** The open tab. Switching to another table scene starts it (Game.tsx sleeps the loop under React screens). */
 export function useTabs ()
 {
     const [tab, setTab] = useState<Tab>('PackOpen');
@@ -23,25 +23,12 @@ export function useTabs ()
 
     const switchTo = (next: Tab) =>
     {
-        const wasCovered = isReactScreen(tab);
         setTab(next);
         if (next === 'Collection')
         {
             setCollectionOpened(true);
         }
-        if (isReactScreen(next))
-        {
-            if (!wasCovered)
-            {
-                EventBus.emit(GameEvents.SetPaused, { paused: true });
-            }
-            return;
-        }
-        if (wasCovered)
-        {
-            EventBus.emit(GameEvents.SetPaused, { paused: false });
-        }
-        if (next !== scene)
+        if (!isReactScreen(next) && next !== scene)
         {
             setScene(next);
             EventBus.emit(GameEvents.SwitchScene, { scene: next });
@@ -59,5 +46,5 @@ export function useTabs ()
         switchTo(view);
     };
 
-    return { tab, collectionOpened, switchTo, openNav, showCardsView };
+    return { tab, scene, collectionOpened, switchTo, openNav, showCardsView };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import config from '../../../../server/seasons/s1/config.json';
-import { ART_STAGES, artKeysFor, parseArtKey, SPIRIT_ART, stageForLevel } from './spiritImages';
+import { ART_STAGES, artKeysFor, NEW_CARD_ART, parseArtKey, SPIRIT_ART, stageForLevel } from './spiritImages';
 
 describe('spirit art', () =>
 {
@@ -18,6 +18,16 @@ describe('spirit art', () =>
     it('includes the Gaja Calf', () =>
     {
         expect(SPIRIT_ART['gaja-calf']).toMatch(/gaja-calf.*\.webp/);
+    });
+});
+
+describe('art for new cards (preloaded)', () =>
+{
+    it('is every spirit with art once, at level 1', () =>
+    {
+        const spirits = Object.keys(SPIRIT_ART).map(key => parseArtKey(key).spirit);
+        expect(NEW_CARD_ART.map(c => c.templateId).sort()).toEqual([...new Set(spirits)].sort());
+        expect(NEW_CARD_ART.every(c => c.level === 1)).toBe(true);
     });
 });
 
