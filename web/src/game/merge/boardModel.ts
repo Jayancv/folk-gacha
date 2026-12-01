@@ -130,6 +130,12 @@ export function isLevelUpMatch (a: CardData, b: CardData): boolean
     return a.id !== b.id && a.templateId === b.templateId && a.level === b.level && a.level < MAX_LEVEL;
 }
 
+/** What the cards that have a level-up partner would become, to load that art before the merge. */
+export function levelUpArt (cards: readonly CardData[]): { templateId: string; level: number }[]
+{
+    return cards.filter(a => cards.some(b => isLevelUpMatch(a, b))).map(c => ({ templateId: c.templateId, level: c.level + 1 }));
+}
+
 /** "Merge" from a card's sheet: the board opens on that card and the cards it can level up with. */
 export interface BoardFocus
 {

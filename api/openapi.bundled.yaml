@@ -2008,12 +2008,19 @@ components:
       type: object
       required:
         - tournament
+        - restingCardIds
         - results
       properties:
         tournament:
           $ref: '#/components/schemas/Tournament'
         you:
           $ref: '#/components/schemas/TournamentEntry'
+        restingCardIds:
+          type: array
+          description: Your cards that were in the series' previous tournament, so they can't enter this one; they're free when it ends (endsAt). Empty once entries close
+          items:
+            type: string
+            format: uuid
         results:
           type: array
           description: Top 100 once entries close (ties broken by the seed); empty while open

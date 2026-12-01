@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -156,7 +157,8 @@ formats:
 	if rec.Code != 200 {
 		t.Fatalf("detail: %d %s", rec.Code, rec.Body)
 	}
-	if det := decode[TournamentDetail](t, rec); !det.Tournament.Entered || det.You == nil || det.Tournament.Entries != 1 || len(det.Results) != 0 {
+	if det := decode[TournamentDetail](t, rec); !det.Tournament.Entered || det.You == nil || det.Tournament.Entries != 1 || len(det.Results) != 0 ||
+		det.RestingCardIds == nil || len(det.RestingCardIds) != 0 { // [] in JSON, never null
 		t.Fatalf("detail %+v", det)
 	}
 
@@ -176,6 +178,17 @@ formats:
 	}
 	if rec := ts.do(t, "GET", "/tournaments/nope", "", cookie); rec.Code != 404 {
 		t.Errorf("unknown detail: %d", rec.Code)
+	}
+
+	// Tomorrow the cards that played rest; b didn't play, so it isn't listed.
+	clock = time.Date(2026, 11, 5, 9, 0, 0, 0, time.UTC)
+	if _, _, err := svc.Step(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rec = ts.do(t, "GET", "/tournaments/daily-2026-11-05", "", cookie)
+	resting := decode[TournamentDetail](t, rec).RestingCardIds
+	if len(resting) != 3 || !slices.Contains(resting, a) || !slices.Contains(resting, c) || !slices.Contains(resting, d) {
+		t.Errorf("resting %v, want %v", resting, []uuid.UUID{a, c, d})
 	}
 }
 

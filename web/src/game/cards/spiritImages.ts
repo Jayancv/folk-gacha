@@ -1,11 +1,13 @@
 // Painted creature art for spirits (src/assets/spirits/<spirit-id>.webp, added with
 // `npm run art:import`). Cards draw it where the placeholder silhouette was; spirits
 // without art keep their silhouette (spiritArt.ts). No Phaser here: the table and the
-// React screens share it.
+// React screens share it. Art is loaded for the cards about to be shown (loadSpiritArt).
 //
 // A spirit can grow up as it levels: <spirit-id>.baby.webp for level 1,
 // <spirit-id>.young.webp for levels 2–3, and the plain <spirit-id>.webp (adult) for 4–5.
 // A missing stage falls back to the nearest one that exists.
+
+import { ArtLoader } from './artLoader';
 
 export type ArtStage = 'baby' | 'young' | 'adult';
 export const ART_STAGES: readonly ArtStage[] = ['baby', 'young', 'adult'];
@@ -44,43 +46,43 @@ export function artKeysFor (templateId: string, level: number): string[]
     return order[stageForLevel(level)].map(s => artKey(templateId, s));
 }
 
-const images = new Map<string, HTMLImageElement>();
-let loading: Promise<void> | null = null;
-
-/**
- * Loads and decodes all spirit art once (later calls return the same promise). Cards must
- * be drawn after it settles, or they get the silhouette. A file that fails to load just
- * keeps its silhouette.
- */
-export function loadSpiritArt (): Promise<void>
+/** What decides a card's art. */
+export interface ArtCard
 {
-    loading ??= Promise.all(Object.entries(SPIRIT_ART).map(async ([key, url]) =>
+    templateId: string;
+    level: number;
+}
+
+const art = new ArtLoader<ArtCard, HTMLImageElement>(
+    card => artKeysFor(card.templateId, card.level).filter(key => SPIRIT_ART[key] !== undefined),
+    async key =>
     {
         const img = new Image();
-        img.src = url;
-        try
-        {
-            await img.decode();
-            images.set(key, img);
-        }
-        catch (err)
-        {
-            console.warn(`spirit art ${key}: could not load`, err);
-        }
-    })).then(() => undefined);
-    return loading;
-}
+        img.src = SPIRIT_ART[key];
+        await img.decode();
+        return img;
+    }
+);
+
+/**
+ * Loads and decodes the art of these cards (each file once). Draw them after it resolves.
+ * Art that failed leaves the silhouette; so does art that takes too long, until it
+ * arrives (`lateSpiritArt`).
+ */
+export const loadSpiritArt = (cards: readonly ArtCard[], maxWaitMs?: number): Promise<void> => art.load(cards, maxWaitMs);
+
+/** Loads art these cards may need soon, quietly in the background. */
+export const preloadSpiritArt = (cards: readonly ArtCard[]): Promise<void> => art.preload(cards);
+
+/** If a card's art is still downloading, settles when that ends (draw the card again then); else null. */
+export const lateSpiritArt = (card: ArtCard): Promise<void> | null => art.late(card);
+
+/** Every spirit at level 1: all that packs, gifts and recipes give. Preloaded so reveals don't wait for art. */
+export const NEW_CARD_ART: readonly ArtCard[] = [...new Set(Object.keys(SPIRIT_ART).map(key => parseArtKey(key).spirit))]
+    .map(templateId => ({ templateId, level: 1 }));
 
 /** The loaded art for a card's spirit at its level, or undefined (not loaded yet, or no art: use the silhouette). */
 export function spiritImage (templateId: string, level: number): HTMLImageElement | undefined
 {
-    for (const key of artKeysFor(templateId, level))
-    {
-        const img = images.get(key);
-        if (img)
-        {
-            return img;
-        }
-    }
-    return undefined;
+    return art.image({ templateId, level });
 }

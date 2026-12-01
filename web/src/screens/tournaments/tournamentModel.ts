@@ -3,6 +3,7 @@
 
 import type { OwnedCard } from '../../api/cards';
 import type { components } from '../../api/schema';
+import type { PickBlock } from '../trades/PickGrid';
 
 export type Tournament = components['schemas']['Tournament'];
 export type TournamentFormat = components['schemas']['TournamentFormat'];
@@ -141,20 +142,26 @@ export function lineupCountText (picked: number, slots: number): string
 
 /**
  * Why a card can't go into the lineup now, or null if it can. A hint only: the server
- * also checks ownership and the "played in the series' last tournament" cooldown.
- * `picked` is the lineup so far; `entered` the cards of your saved entry (locked in this
- * tournament, so still allowed).
+ * checks everything again. `picked` is the lineup so far; `entered` the cards of your
+ * saved entry (locked in this tournament, so still allowed); `resting` your cards from the
+ * series' last tournament (from the server), which sit this one out.
  */
 export function pickBlock (
     card: OwnedCard,
     t: Pick<Tournament, 'format' | 'opensAt'>,
     picked: readonly OwnedCard[],
-    entered: readonly string[]
-): string | null
+    entered: readonly string[],
+    resting: readonly string[]
+): PickBlock | null
 {
     if (picked.some(p => p.id === card.id))
     {
         return null; // tapping it again takes it out
+    }
+    // First: freeing a resting card from a trade or another event wouldn't let it in.
+    if (resting.includes(card.id))
+    {
+        return { timer: 'Used in the last tournament' };
     }
     if (card.inTrade)
     {

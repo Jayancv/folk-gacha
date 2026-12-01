@@ -3,11 +3,11 @@ import { DebugOverlay } from './scenes/DebugOverlay';
 import { MergeBoard } from './scenes/MergeBoard';
 import { PackOpen } from './scenes/PackOpen';
 import { AUTO, Game, Scale } from 'phaser';
-import { Preloader } from './scenes/Preloader';
 import { attachHiDpiScaling, measureParent } from './scale';
 import { attachSceneRouter } from './router';
+import type { TableStart } from './routerPlan';
 
-const StartGame = (parentId: string) => {
+const StartGame = (parentId: string, start: TableStart) => {
 
     const parent = document.getElementById(parentId);
     if (!parent)
@@ -32,7 +32,6 @@ const StartGame = (parentId: string) => {
         },
         scene: [
             Boot,
-            Preloader,
             PackOpen,
             MergeBoard,
             DebugOverlay
@@ -40,7 +39,7 @@ const StartGame = (parentId: string) => {
     });
 
     attachHiDpiScaling(game, parent, viewport);
-    attachSceneRouter(game);
+    attachSceneRouter(game, start);
 
     // Handy in the browser console and for automated checks; stripped from production builds.
     if (import.meta.env.DEV)

@@ -1064,6 +1064,8 @@ export interface components {
         TournamentDetail: {
             tournament: components["schemas"]["Tournament"];
             you?: components["schemas"]["TournamentEntry"];
+            /** @description Your cards that were in the series' previous tournament, so they can't enter this one; they're free when it ends (endsAt). Empty once entries close */
+            restingCardIds: string[];
             /** @description Top 100 once entries close (ties broken by the seed); empty while open */
             results: components["schemas"]["TournamentResult"][];
         };

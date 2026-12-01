@@ -3,6 +3,7 @@ import type { OwnedCard } from '../../api/cards';
 import { NO_FILTERS } from '../collection/filters';
 import { useCollection } from '../collection/useCollection';
 import { PickGrid } from '../trades/PickGrid';
+import { TimerIcon } from '../trades/TimerMark';
 import { errorOf } from '../trades/useTrades';
 import { formatRule, lineupCountText, multiplierText, pickBlock, pointsByCard, tournamentErrorText, type Tournament } from './tournamentModel';
 import { useEnterTournament, useLineupPreview } from './useTournaments';
@@ -12,6 +13,8 @@ interface Props
     tournament: Tournament;
     /** Your saved lineup (empty if you haven't entered). */
     entered: OwnedCard[];
+    /** Ids of your cards that sit this tournament out (marked with a timer). */
+    resting: string[];
     onClose: () => void;
     onSaved: () => void;
 }
@@ -19,7 +22,7 @@ interface Props
 // Picking a lineup: 1 card up to the format's slots, best first. Whenever at least one
 // card is picked the server scores it (preview), and Save enters it. The server checks
 // everything again on save.
-export function LineupPicker ({ tournament: t, entered, onClose, onSaved }: Props)
+export function LineupPicker ({ tournament: t, entered, resting, onClose, onSaved }: Props)
 {
     const [picked, setPicked] = useState<OwnedCard[]>(entered);
     const mine = useCollection({ ...NO_FILTERS, sort: 'score' });
@@ -59,6 +62,12 @@ export function LineupPicker ({ tournament: t, entered, onClose, onSaved }: Prop
                     </div>
                 </div>
                 <p className="mx-auto mt-2 max-w-xl text-xs text-[#bba595]">{formatRule(t.format, t.element)}</p>
+                {resting.length > 0 && (
+                    <p className="mx-auto mt-1 flex max-w-xl items-center gap-1 text-xs text-[#e7b54a]">
+                        <TimerIcon />
+                        Already used in the last {t.name}, can't be picked
+                    </p>
+                )}
             </header>
 
             <div data-scroll-root className="flex-1 overflow-y-auto px-4 pt-3 pb-8">
@@ -69,7 +78,7 @@ export function LineupPicker ({ tournament: t, entered, onClose, onSaved }: Prop
                         max={slots}
                         onPick={toggle}
                         empty="No cards yet. Open your daily pack first."
-                        blocked={c => pickBlock(c, t, picked, enteredIds)}
+                        blocked={c => pickBlock(c, t, picked, enteredIds, resting)}
                         note={note}
                         numbered
                     />

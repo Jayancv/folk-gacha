@@ -90,8 +90,14 @@ export function TournamentScreen ({ id, me, onClose, onOpenProfile }: { id: stri
                 )}
             </div>
 
-            {picking && t && (
-                <LineupPicker tournament={t} entered={lineup} onClose={() => setPicking(false)} onSaved={() => setPicking(false)} />
+            {picking && d && t && (
+                <LineupPicker
+                    tournament={t}
+                    entered={lineup}
+                    resting={d.restingCardIds ?? []} // an older server doesn't send it (the web app can deploy first)
+                    onClose={() => setPicking(false)}
+                    onSaved={() => setPicking(false)}
+                />
             )}
             {open && <CardSheet card={open} onClose={() => setOpen(null)} />}
         </section>

@@ -7,13 +7,19 @@ import { EventBus } from '../../bridge/EventBus';
 import { MergeBoardEvents } from '../../bridge/events';
 import { useBridgeEvent } from '../../bridge/useBridgeEvent';
 import type { CardData } from '../../game/cards/model';
-import { BOARD_LIMIT, RESULT_TIMEOUT_MS, type BoardFocus } from '../../game/merge/boardModel';
+import { loadSpiritArt, preloadSpiritArt } from '../../game/cards/spiritImages';
+import { BOARD_LIMIT, levelUpArt, RESULT_TIMEOUT_MS, type BoardFocus } from '../../game/merge/boardModel';
 import { CARDS_KEY } from '../collection/useCollection';
 import { LEADERBOARD_KEY } from '../leaderboard/useLeaderboard';
 import { PROFILE_KEY } from '../profile/useProfile';
 
 /** How long to wait before reloading a board that may be out of date: after the failure animation. */
 const RESYNC_DELAY_MS = 1200;
+
+/** The most a merge result waits for its card's art (usually preloaded) while the cards charge. */
+const RESULT_ART_WAIT_MS = 1500;
+/** That wait ends at least this long before the board gives up on the answer (RESULT_TIMEOUT_MS). */
+const RESULT_MARGIN_MS = 500;
 
 /**
  * Drives the MergeBoard scene: lays out the newest cards (GET /cards) when the scene is
@@ -56,11 +62,13 @@ export function useBoardTable (visible: boolean)
         try
         {
             const board = await loadBoard(BOARD_LIMIT, focusRef.current);
+            await loadSpiritArt(board.cards);
             if (id === latestLoad.current)
             {
                 setLoadError(false);
                 setCards(board.cards);
                 EventBus.emit(MergeBoardEvents.Show, board);
+                void preloadSpiritArt(levelUpArt(board.cards));
             }
         }
         catch (err)
@@ -104,6 +112,11 @@ export function useBoardTable (visible: boolean)
         const started = performance.now();
         merging.current++;
         const { result, status } = await mergeCards(requestId, cardIds);
+        if (result.ok)
+        {
+            const left = RESULT_TIMEOUT_MS - RESULT_MARGIN_MS - (performance.now() - started);
+            await loadSpiritArt([result.card], Math.min(RESULT_ART_WAIT_MS, left));
+        }
         merging.current--;
         EventBus.emit(MergeBoardEvents.MergeResult, result);
         // Wait for the result animation before laying out a fresh board.

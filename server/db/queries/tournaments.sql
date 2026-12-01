@@ -56,6 +56,13 @@ ORDER BY c.id;
 SELECT card_id FROM tournament_entry_cards
 WHERE tournament_id = @tournament_id AND card_id = ANY(@card_ids::uuid[]);
 
+-- name: ListPlayerCardsInTournament :many
+-- The player's cards that were entered in the tournament (by any player, like CardsInTournament).
+SELECT c.id FROM tournament_entry_cards e
+JOIN cards c ON c.id = e.card_id
+WHERE e.tournament_id = @tournament_id AND c.owner_id = @owner_id
+ORDER BY c.id;
+
 -- name: GetEntry :one
 SELECT * FROM tournament_entries WHERE tournament_id = @tournament_id AND user_id = @user_id;
 

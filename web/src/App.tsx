@@ -3,7 +3,7 @@ import { AppNotices } from './app/pwa/AppNotices';
 import { useMe } from './auth/useAuth';
 import { SignIn } from './screens/SignIn';
 
-// The game (and Phaser with it) loads only after sign-in, so the first screen is fast on phones.
+// The game loads only after sign-in (then Phaser, from Game.tsx), so the first screen is fast on phones.
 const Game = lazy(() => import('./Game'));
 
 function Splash ({ children }: { children: React.ReactNode })

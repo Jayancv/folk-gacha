@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { OwnedCard } from './api/cards';
 import type { Me } from './auth/useAuth';
 import type { CardsView } from './app/cardsView';
@@ -16,7 +16,7 @@ import { isReactScreen, useTabs } from './app/useTabs';
 import { EventBus } from './bridge/EventBus';
 import { GameEvents } from './bridge/events';
 import { ShowcaseAgainButton, ShowcasePanel } from './dev/ShowcasePanel';
-import { PhaserGame } from './PhaserGame';
+import { NEW_CARD_ART, preloadSpiritArt } from './game/cards/spiritImages';
 import { BoardLoadError } from './screens/board/BoardLoadError';
 import { useBoardTable } from './screens/board/useBoardTable';
 import { CardsViewSwitch } from './screens/collection/CardsViewSwitch';
@@ -39,15 +39,26 @@ import { useTutorial } from './tutorial/useTutorial';
 import { usePackTable } from './screens/pack/usePackTable';
 import { UserChip } from './screens/UserChip';
 
-// The game for a signed-in player. Loaded lazily (with Phaser) after sign-in.
+// Phaser loads on its own, so the menus and the React screens don't wait for it.
+const PhaserGame = lazy(() => import('./PhaserGame'));
+
+// The game for a signed-in player. Loaded lazily after sign-in.
 // Phaser drives the table; React owns the data and the UI around it. The server
 // decides every outcome (see usePackTable and useBoardTable).
 export default function Game ({ me }: { me: Me })
 {
-    const { tab, collectionOpened, switchTo, openNav, showCardsView } = useTabs();
-    // The table's loading bar is on screen: whatever goes over the table waits until it's gone.
+    const { tab, scene, collectionOpened, switchTo, openNav, showCardsView } = useTabs();
+    // The table is still loading: whatever goes over it waits until it's up.
     const tableReady = useTableReady();
     const tableLoading = !tableReady && !isReactScreen(tab);
+    // Then load the art new cards need, so opening a pack doesn't wait for it.
+    useEffect(() =>
+    {
+        if (tableReady)
+        {
+            void preloadSpiritArt(NEW_CARD_ART);
+        }
+    }, [tableReady]);
     const pack = usePackTable(tab === 'PackOpen');
     // A tapped notification opens a tab: "/?tab=trades" when the app starts from it, or a
     // message from the service worker when the app was already open.
@@ -102,20 +113,13 @@ export default function Game ({ me }: { me: Me })
     const tutorial = useTutorial(me, {
         tab, packOpened: pack.opened, packRevealed: pack.revealed, boardCards: board.cards, showcase: pack.showcase !== null
     });
-    // Over a table scene, the game loop sleeps while the profile or help covers it.
-    const coversTable = (profileOf !== null || helpOpen) && !isReactScreen(tab);
-    useEffect(() =>
+    // The game loop sleeps while a React screen, a profile or help covers the table. A layout
+    // effect, so an uncovered table draws its current frame before it's seen.
+    const paused = isReactScreen(tab) || profileOf !== null || helpOpen;
+    useLayoutEffect(() =>
     {
-        if (!coversTable)
-        {
-            return;
-        }
-        EventBus.emit(GameEvents.SetPaused, { paused: true });
-        return () =>
-        {
-            EventBus.emit(GameEvents.SetPaused, { paused: false });
-        };
-    }, [coversTable]);
+        EventBus.emit(GameEvents.SetPaused, { paused });
+    }, [paused]);
     const gifts = { waiting: me.giftsWaiting, opening: pack.openingGift, error: pack.giftError, onOpen: pack.openGift };
     const onTable = tab !== 'PackOpen' || pack.showcase ? null : pack.giftOnTable ? 'gift' : pack.packOnTable ? 'pack' : null;
     const tableButtons = tableActions(onTable, pack.revealed, me.dailyPack?.waiting ?? 0, me.giftsWaiting);
@@ -124,7 +128,12 @@ export default function Game ({ me }: { me: Me })
 
     return (
         <div id="app">
-            <PhaserGame />
+            <Suspense fallback={null}>
+                <PhaserGame scene={scene} paused={paused} />
+            </Suspense>
+            {tableLoading && (
+                <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-[#bba595]">Loading cards…</p>
+            )}
 
             {tab === 'PackOpen' && !tableLoading && !pack.opened && (pack.showcase ? (
                 <ShowcasePanel ready={pack.showcase.ready} onDeal={pack.showcase.deal} />

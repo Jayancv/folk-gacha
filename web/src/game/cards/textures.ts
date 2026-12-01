@@ -1,6 +1,7 @@
 import type { Scene } from 'phaser';
 import { CARD_H, CARD_W, drawCardBack, drawCardFace, drawCardGlint } from './drawCard';
 import type { CardData } from './model';
+import { lateSpiritArt } from './spiritImages';
 
 // Texture pixels per design unit, quantized so small zoom changes reuse textures.
 // Pass (camera zoom x on-screen scale of the card). WebGL only mipmaps power-of-two
@@ -15,12 +16,31 @@ export function faceTextureKey (card: CardData, scale: number): string
     return `card-face:${card.id}@${scale}`;
 }
 
+// Adds a card's drawing as a texture. If its art is still downloading, the texture is drawn
+// again in place once the art arrives, so everything showing it gets the painting.
+function addCardTexture (scene: Scene, key: string, card: CardData, canvas: HTMLCanvasElement, redraw: () => HTMLCanvasElement | null): void
+{
+    const textures = scene.textures;
+    const texture = textures.addCanvas(key, canvas);
+    void lateSpiritArt(card)?.then(() =>
+    {
+        // Gone (or made again) if the card left the table or the game was destroyed meanwhile.
+        const painted = texture && textures.exists(key) && textures.get(key) === texture ? redraw() : null;
+        if (texture && painted)
+        {
+            canvas.width = painted.width; // clears it and resets the context (scale, clip)
+            texture.context.drawImage(painted, 0, 0);
+            texture.refresh();
+        }
+    });
+}
+
 export function ensureFaceTexture (scene: Scene, card: CardData, scale: number): string
 {
     const key = faceTextureKey(card, scale);
     if (!scene.textures.exists(key))
     {
-        scene.textures.addCanvas(key, drawCardFace(card, scale));
+        addCardTexture(scene, key, card, drawCardFace(card, scale), () => drawCardFace(card, scale));
     }
     return key;
 }
@@ -50,7 +70,7 @@ export function ensureGlintTexture (scene: Scene, card: CardData, scale: number)
         {
             return null;
         }
-        scene.textures.addCanvas(key, canvas);
+        addCardTexture(scene, key, card, canvas, () => drawCardGlint(card, s));
     }
     return key;
 }

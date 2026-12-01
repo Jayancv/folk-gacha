@@ -1,6 +1,7 @@
 import type { OwnedCard } from '../../api/cards';
 import { CardImage } from '../collection/CardImage';
 import { InTradeBadge } from './InTradeBadge';
+import { TimerMark } from './TimerMark';
 
 /** The paged card list a picker shows (a TanStack infinite query). */
 export interface PickQuery
@@ -14,6 +15,9 @@ export interface PickQuery
     refetch: () => Promise<unknown>;
 }
 
+/** Why a card can't be picked: text shown on it, or `timer`, text shown as a small timer mark (screen readers still hear it). */
+export type PickBlock = string | { timer: string };
+
 interface Props
 {
     query: PickQuery;
@@ -22,8 +26,8 @@ interface Props
     max: number;
     onPick: (card: OwnedCard) => void;
     empty: string;
-    /** Why a card can't be picked (shown on it), or null. */
-    blocked: (card: OwnedCard) => string | null;
+    /** Why a card can't be picked, or null if it can. */
+    blocked: (card: OwnedCard) => PickBlock | null;
     /** Shown under a card, e.g. its points in a preview. */
     note?: (card: OwnedCard) => string | null;
     /** Show the pick order (lineup slots) instead of a tick. */
@@ -58,25 +62,31 @@ export function PickGrid ({ query, picked, max, onPick, empty, blocked, note, nu
                 {
                     const at = picked.indexOf(card.id);
                     const full = picked.length >= max && at < 0;
-                    const why = blocked(card);
+                    const block = blocked(card);
+                    const timer = block !== null && typeof block === 'object';
+                    const why = timer ? block.timer : block;
                     const under = note?.(card);
                     return (
                         <li key={card.id}>
-                            <button
-                                onClick={() => onPick(card)}
-                                disabled={why !== null}
-                                aria-pressed={at >= 0}
-                                aria-label={`${card.name}, level ${card.level}${why ? `, ${why.toLowerCase()}` : ''}`}
-                                className={`relative block w-full rounded-[6%] transition ${at >= 0 ? 'ring-3 ring-[#e7b54a]' : ''} ${full || why ? 'opacity-45' : ''}`}
-                            >
-                                <CardImage card={card} />
-                                {why && <InTradeBadge text={why} />}
-                                {at >= 0 && (
-                                    <span className="absolute -top-2 -right-2 grid h-7 w-7 place-items-center rounded-full bg-[#e7b54a] text-sm font-bold text-[#170e10] shadow">
-                                        {numbered ? at + 1 : '✓'}
-                                    </span>
-                                )}
-                            </button>
+                            <div className="relative">
+                                <button
+                                    onClick={() => onPick(card)}
+                                    disabled={block !== null}
+                                    aria-pressed={at >= 0}
+                                    aria-label={`${card.name}, level ${card.level}${why ? `, ${why.toLowerCase()}` : ''}`}
+                                    className={`relative block w-full rounded-[6%] transition ${at >= 0 ? 'ring-3 ring-[#e7b54a]' : ''} ${full || block ? 'opacity-45' : ''}`}
+                                >
+                                    <CardImage card={card} />
+                                    {why && !timer && <InTradeBadge text={why} />}
+                                    {at >= 0 && (
+                                        <span className="absolute -top-2 -right-2 grid h-7 w-7 place-items-center rounded-full bg-[#e7b54a] text-sm font-bold text-[#170e10] shadow">
+                                            {numbered ? at + 1 : '✓'}
+                                        </span>
+                                    )}
+                                </button>
+                                {/* Outside the button, so it isn't dimmed with the card. */}
+                                {timer && <TimerMark />}
+                            </div>
                             {under && <p className="mt-0.5 text-center text-[11px] font-bold text-[#e7b54a]">{under}</p>}
                         </li>
                     );

@@ -7,14 +7,11 @@ export class Boot extends Scene
         super('Boot');
     }
 
-    preload ()
-    {
-        //  Load anything the Preloader itself needs (e.g. a logo for the loading screen) here.
-        //  The Boot Scene has no preloader of its own, so keep it tiny.
-    }
-
     create ()
     {
-        this.scene.start('Preloader');
+        //  Nothing to load first: card faces are drawn at runtime (game/cards/drawCard.ts), creature art
+        //  loads with the cards that need it (spiritImages.ts) and sounds are synthesized (src/audio).
+        //  Start on the table scene React asked for (see router.ts).
+        this.scene.start(this.registry.get('startScene') ?? 'PackOpen');
     }
 }

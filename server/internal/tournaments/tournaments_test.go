@@ -519,6 +519,58 @@ func TestCardsSitOutTheNextTournament(t *testing.T) {
 	}
 }
 
+// The detail lists exactly the viewer's cards that Enter refuses with ErrCooldown.
+func TestDetailListsRestingCards(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	asha, ben := newUser(t, e.pool, "asha"), newUser(t, e.pool, "ben")
+	cards := three(t, e.pool, asha, 0)
+	three(t, e.pool, asha, 1) // cards that didn't play aren't listed
+	resting := func(viewer uuid.UUID, id string, want ...uuid.UUID) {
+		t.Helper()
+		d, err := e.svc.Get(ctx, viewer, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		slices.SortFunc(want, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+		if !slices.Equal(d.Resting, want) {
+			t.Errorf("%s resting %v, want %v", id, d.Resting, want)
+		}
+	}
+	if _, err := e.svc.Enter(ctx, asha, today, cards); err != nil {
+		t.Fatal(err)
+	}
+	resting(asha, today) // in this one, not resting from it
+
+	tomorrow := "daily-2026-11-05"
+	*e.clock = time.Date(2026, 11, 5, 9, 0, 0, 0, time.UTC)
+	e.step(t)
+	resting(asha, tomorrow, cards...)
+	resting(ben, tomorrow)
+	resting(asha, thisWeek) // another series
+	resting(asha, today)    // finished
+
+	// The rest goes with the card to a new owner.
+	if _, err := e.pool.Exec(ctx, "UPDATE cards SET owner_id = $2 WHERE id = $1", cards[0], ben); err != nil {
+		t.Fatal(err)
+	}
+	resting(asha, tomorrow, cards[1], cards[2])
+	resting(ben, tomorrow, cards[0])
+	if _, err := e.svc.Enter(ctx, ben, tomorrow, cards[:1]); !errors.Is(err, tournaments.ErrCooldown) {
+		t.Errorf("ben enters a resting card: %v", err)
+	}
+
+	// Entries close: nothing left to pick for.
+	*e.clock = time.Date(2026, 11, 5, 20, 0, 0, 0, time.UTC)
+	e.step(t)
+	resting(asha, tomorrow)
+
+	// The day after, the rest is over.
+	*e.clock = time.Date(2026, 11, 6, 9, 0, 0, 0, time.UTC)
+	e.step(t)
+	resting(asha, "daily-2026-11-06")
+}
+
 func TestStepCatchesUpATournamentItMissed(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()

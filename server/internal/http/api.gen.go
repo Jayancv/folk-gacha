@@ -691,6 +691,9 @@ type Tournament struct {
 
 // TournamentDetail defines model for TournamentDetail.
 type TournamentDetail struct {
+	// RestingCardIds Your cards that were in the series' previous tournament, so they can't enter this one; they're free when it ends (endsAt). Empty once entries close
+	RestingCardIds []openapi_types.UUID `json:"restingCardIds"`
+
 	// Results Top 100 once entries close (ties broken by the seed); empty while open
 	Results    []TournamentResult `json:"results"`
 	Tournament Tournament         `json:"tournament"`
