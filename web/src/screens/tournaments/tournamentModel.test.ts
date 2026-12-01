@@ -108,39 +108,50 @@ describe('pickBlock', () =>
 
     it('allows free cards and blocks locked ones', () =>
     {
-        expect(pickBlock(card(), t, [], [])).toBeNull();
-        expect(pickBlock(card({ inTrade: true }), t, [], [])).toBe('In a trade');
-        expect(pickBlock(card({ inTournament: true }), t, [], [])).toBe('In an event');
+        expect(pickBlock(card(), t, [], [], [])).toBeNull();
+        expect(pickBlock(card({ inTrade: true }), t, [], [], [])).toBe('In a trade');
+        expect(pickBlock(card({ inTournament: true }), t, [], [], [])).toBe('In an event');
         // Locked in this tournament's own saved entry: still yours to keep or swap.
-        expect(pickBlock(card({ inTournament: true }), t, [], ['c1'])).toBeNull();
+        expect(pickBlock(card({ inTournament: true }), t, [], ['c1'], [])).toBeNull();
+    });
+
+    it('marks cards used in the last tournament with a timer', () =>
+    {
+        const used = { timer: 'Used in the last tournament' };
+        expect(pickBlock(card(), t, [], [], ['c1'])).toEqual(used);
+        expect(pickBlock(card({ id: 'c2' }), t, [], [], ['c1'])).toBeNull();
+        // Freeing the card wouldn't let it in, so the timer wins over its locks.
+        expect(pickBlock(card({ inTrade: true, inTournament: true }), t, [], [], ['c1'])).toEqual(used);
+        // A picked card can always be tapped out again.
+        expect(pickBlock(card(), t, [card()], [], ['c1'])).toBeNull();
     });
 
     it('blocks cards traded after the tournament opened', () =>
     {
-        expect(pickBlock(card({ acquiredVia: 'trade', acquiredAt: '2026-11-04T08:00:00Z' }), t, [], [])).toBe('Traded too late');
-        expect(pickBlock(card({ acquiredVia: 'gift', acquiredAt: '2026-11-04T08:00:00Z' }), t, [], [])).toBe('Traded too late');
-        expect(pickBlock(card({ acquiredVia: 'trade', acquiredAt: '2026-11-03T08:00:00Z' }), t, [], [])).toBeNull();
-        expect(pickBlock(card({ acquiredVia: 'pack', acquiredAt: '2026-11-04T08:00:00Z' }), t, [], [])).toBeNull();
+        expect(pickBlock(card({ acquiredVia: 'trade', acquiredAt: '2026-11-04T08:00:00Z' }), t, [], [], [])).toBe('Traded too late');
+        expect(pickBlock(card({ acquiredVia: 'gift', acquiredAt: '2026-11-04T08:00:00Z' }), t, [], [], [])).toBe('Traded too late');
+        expect(pickBlock(card({ acquiredVia: 'trade', acquiredAt: '2026-11-03T08:00:00Z' }), t, [], [], [])).toBeNull();
+        expect(pickBlock(card({ acquiredVia: 'pack', acquiredAt: '2026-11-04T08:00:00Z' }), t, [], [], [])).toBeNull();
     });
 
     it('keeps one card per spirit when the format asks', () =>
     {
         const harmony = tournament({ format: { id: 'h', kind: 'harmony', name: 'Harmony', slots: 5, onePerSpirit: true, harmonyBonusPercent: 10 } });
         const picked = [card({ id: 'p1' })];
-        expect(pickBlock(card({ id: 'c2' }), harmony, picked, [])).toBe('Same spirit');
-        expect(pickBlock(card({ id: 'c2', templateId: 'malu' }), harmony, picked, [])).toBeNull();
-        expect(pickBlock(card({ id: 'c2' }), t, picked, [])).toBeNull();
+        expect(pickBlock(card({ id: 'c2' }), harmony, picked, [], [])).toBe('Same spirit');
+        expect(pickBlock(card({ id: 'c2', templateId: 'malu' }), harmony, picked, [], [])).toBeNull();
+        expect(pickBlock(card({ id: 'c2' }), t, picked, [], [])).toBeNull();
     });
 
     it('applies the rarity cap, counting the cards allowed above it', () =>
     {
         const capped = tournament({ format: { id: 'r', kind: 'rarity-cap', name: 'Humble', slots: 3, onePerSpirit: false, maxRarity: 'uncommon', allowAbove: 1 } });
         const rare = card({ id: 'r1', rarity: 'rare' });
-        expect(pickBlock(card({ rarity: 'uncommon' }), capped, [], [])).toBeNull();
-        expect(pickBlock(rare, capped, [], [])).toBeNull();
-        expect(pickBlock(card({ id: 'r2', rarity: 'epic' }), capped, [rare], [])).toBe('Too rare');
+        expect(pickBlock(card({ rarity: 'uncommon' }), capped, [], [], [])).toBeNull();
+        expect(pickBlock(rare, capped, [], [], [])).toBeNull();
+        expect(pickBlock(card({ id: 'r2', rarity: 'epic' }), capped, [rare], [], [])).toBe('Too rare');
         // A picked card can always be tapped out again.
-        expect(pickBlock(rare, capped, [rare], [])).toBeNull();
+        expect(pickBlock(rare, capped, [rare], [], [])).toBeNull();
     });
 });
 

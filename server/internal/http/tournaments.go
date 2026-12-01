@@ -50,7 +50,11 @@ func (s *Server) GetTournament(ctx context.Context, req GetTournamentRequestObje
 		return nil, err
 	}
 	d.Entered = d.You != nil
-	out := GetTournament200JSONResponse{Tournament: toTournament(d.Tournament), Results: []TournamentResult{}}
+	out := GetTournament200JSONResponse{
+		Tournament:     toTournament(d.Tournament),
+		RestingCardIds: append([]uuid.UUID{}, d.Resting...),
+		Results:        []TournamentResult{},
+	}
 	if d.You != nil {
 		e, err := toTournamentEntry(*d.You)
 		if err != nil {

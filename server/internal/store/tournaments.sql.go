@@ -411,6 +411,39 @@ func (q *Queries) ListLineupCards(ctx context.Context, ids []uuid.UUID) ([]ListL
 	return items, nil
 }
 
+const listPlayerCardsInTournament = `-- name: ListPlayerCardsInTournament :many
+SELECT c.id FROM tournament_entry_cards e
+JOIN cards c ON c.id = e.card_id
+WHERE e.tournament_id = $1 AND c.owner_id = $2
+ORDER BY c.id
+`
+
+type ListPlayerCardsInTournamentParams struct {
+	TournamentID string
+	OwnerID      uuid.UUID
+}
+
+// The player's cards that were entered in the tournament (by any player, like CardsInTournament).
+func (q *Queries) ListPlayerCardsInTournament(ctx context.Context, arg ListPlayerCardsInTournamentParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listPlayerCardsInTournament, arg.TournamentID, arg.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTournamentResults = `-- name: ListTournamentResults :many
 SELECT e.rank, e.score, e.user_id, u.username, u.public_name
 FROM tournament_entries e

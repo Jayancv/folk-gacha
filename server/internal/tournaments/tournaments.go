@@ -114,7 +114,10 @@ type Result struct {
 // Detail is a tournament with the viewer's entry and, once closed, the results.
 type Detail struct {
 	Tournament
-	You     *Entry
+	You *Entry
+	// Resting: the viewer's cards that can't enter because they were in the series'
+	// previous tournament (ErrCooldown), by id; only while open.
+	Resting []uuid.UUID
 	Results []Result
 }
 
@@ -178,7 +181,8 @@ func (s *Service) List(ctx context.Context, viewer uuid.UUID) ([]Tournament, []U
 	return out, next, nil
 }
 
-// Get returns a tournament with the viewer's entry and, once entries closed, the results.
+// Get returns a tournament with the viewer's entry, their resting cards while it's open
+// and, once entries closed, the results.
 func (s *Service) Get(ctx context.Context, viewer uuid.UUID, id string) (Detail, error) {
 	q := store.New(s.pool)
 	if err := s.ensure(ctx, q, s.Now()); err != nil {
@@ -200,6 +204,11 @@ func (s *Service) Get(ctx context.Context, viewer uuid.UUID, id string) (Detail,
 		return Detail{}, err
 	}
 	if t.Status == game.TournamentOpen {
+		if previous, ok := previousID(t); ok {
+			if d.Resting, err = q.ListPlayerCardsInTournament(ctx, store.ListPlayerCardsInTournamentParams{TournamentID: previous, OwnerID: viewer}); err != nil {
+				return Detail{}, err
+			}
+		}
 		return d, nil
 	}
 	results, err := q.ListTournamentResults(ctx, store.ListTournamentResultsParams{TournamentID: id, MaxRows: ResultsShown})
@@ -444,8 +453,8 @@ func (s *Service) checkLineup(ctx context.Context, q *store.Queries, t Tournamen
 	if err := t.CheckLineup(lineup); err != nil {
 		return nil, err
 	}
-	if series, ok := seriesOf(t.Series); ok {
-		used, err := q.CardsInTournament(ctx, store.CardsInTournamentParams{TournamentID: series.Previous(t.Tournament).ID, CardIds: cardIDs})
+	if previous, ok := previousID(t); ok {
+		used, err := q.CardsInTournament(ctx, store.CardsInTournamentParams{TournamentID: previous, CardIds: cardIDs})
 		if err != nil {
 			return nil, err
 		}
@@ -636,13 +645,15 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 	}
 }
 
-func seriesOf(id string) (game.Series, bool) {
+// previousID is the series' previous tournament, whose cards sit t out (false if the
+// series is no longer in the rules).
+func previousID(t Tournament) (string, bool) {
 	for _, s := range game.TournamentSeries {
-		if s.ID == id {
-			return s, true
+		if s.ID == t.Series {
+			return s.Previous(t.Tournament).ID, true
 		}
 	}
-	return game.Series{}, false
+	return "", false
 }
 
 func toTournament(r store.GetTournamentRow) (Tournament, error) {
