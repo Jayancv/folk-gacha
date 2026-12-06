@@ -1,6 +1,7 @@
 // Text for the daily pack panel (no React here).
 
 import type { ClaimError, GiftError, GiftFrom } from '../../api/game';
+import { MAX_PACK_CARDS } from '../../game/pack/packModel';
 import { placeText } from '../tournaments/tournamentModel';
 
 /** "Next pack in 5h 12m" until the 00:00 UTC reset; rounds up so it never says 0m early. */
@@ -119,6 +120,23 @@ export function claimErrorText (error: ClaimError): string
         case 'network':
             return "Couldn't reach the server. Try again.";
     }
+}
+
+/**
+ * Every card the table deals (at most MAX_PACK_CARDS) has been flipped. Until then the table
+ * keeps them: leaving the tab doesn't put gifts away, and 00:00 UTC doesn't take the pack.
+ */
+export function allFlipped (cards: readonly unknown[], revealed: readonly number[]): boolean
+{
+    const dealt = Math.min(cards.length, MAX_PACK_CARDS);
+    for (let i = 0; i < dealt; i++)
+    {
+        if (!revealed.includes(i))
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 /** What is dealt on the Pack table: today's pack, opened gifts, or nothing (the claim panel shows). */

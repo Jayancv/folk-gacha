@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claimErrorText, giftButtonText, giftTitle, nextPackButtonText, nextPackText, openPackText, packLimitText, packPanelTitle, tableActions } from './dailyPack';
+import { allFlipped, claimErrorText, giftButtonText, giftTitle, nextPackButtonText, nextPackText, openPackText, packLimitText, packPanelTitle, tableActions } from './dailyPack';
 
 const reset = '2026-10-31T00:00:00Z';
 const before = (ms: number) => Date.parse(reset) - ms;
@@ -43,6 +43,25 @@ describe('saved-up packs', () =>
         expect(packLimitText(2, 3)).toBeNull();
         expect(packLimitText(3, 3)).toBe("You're keeping 3 packs, the most you can: open one before 00:00 UTC or the next one is lost.");
         expect(packLimitText(1, 1)).toBeNull(); // no saving up: nothing to warn about
+    });
+});
+
+describe('allFlipped', () =>
+{
+    const five = [1, 2, 3, 4, 5];
+
+    it('is true only once every dealt card is face up, in any order', () =>
+    {
+        expect(allFlipped(five, [])).toBe(false);
+        expect(allFlipped(five, [0, 1, 2, 3])).toBe(false);
+        expect(allFlipped(five, [4, 2, 0, 3, 1])).toBe(true);
+        expect(allFlipped([1, 2], [1])).toBe(false); // gifts: 1–5 cards
+        expect(allFlipped([1, 2], [1, 0])).toBe(true);
+    });
+
+    it('ignores cards the table never deals (more than 5)', () =>
+    {
+        expect(allFlipped([...five, 6], [0, 1, 2, 3, 4])).toBe(true);
     });
 });
 
