@@ -44,7 +44,9 @@ function Screen ({ me, offlineAtLaunch }: { me: ReturnType<typeof useMe>; offlin
     {
         return <Splash>Loading…</Splash>;
     }
-    if (me.isError)
+    // Only when there's no answer at all: a refresh that fails later (a network blip, the server
+    // waking up) keeps the game and the cards on its table, with the last answer; the next refresh tries again.
+    if (me.isError && me.data === undefined)
     {
         return (
             <Splash>

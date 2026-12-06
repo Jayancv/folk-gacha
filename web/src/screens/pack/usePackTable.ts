@@ -12,7 +12,7 @@ import { loadSpiritArt } from '../../game/cards/spiritImages';
 import { CARDS_KEY } from '../collection/useCollection';
 import { LEADERBOARD_KEY } from '../leaderboard/useLeaderboard';
 import { PROFILE_KEY } from '../profile/useProfile';
-import { giftTitle } from './dailyPack';
+import { allFlipped, giftTitle } from './dailyPack';
 
 /** Today's opened pack, kept for this session so the Pack tab can show it again. */
 interface OpenedPack
@@ -24,7 +24,7 @@ interface OpenedPack
     revealed: number[];
 }
 
-/** Trade gifts just opened: on the table until the player leaves the Pack tab. */
+/** Trade gifts just opened: on the table until they're all flipped and the player leaves the Pack tab. */
 interface OpenedGift
 {
     cards: CardData[];
@@ -37,7 +37,8 @@ interface OpenedGift
  * player asks, deals it, re-deals it (flipped cards stay face up) when the player comes
  * back to the tab, and forgets it at the next 00:00 UTC. Trade gifts (POST /gifts/open)
  * are dealt over the pack until the player leaves the tab (`active` false); then the
- * pack is back. With ?showcase it deals local dev packs instead.
+ * pack is back. Cards not yet flipped are never taken off the table. With ?showcase it
+ * deals local dev packs instead.
  */
 export function usePackTable (active: boolean)
 {
@@ -85,12 +86,12 @@ export function usePackTable (active: boolean)
         refreshMe(); // gifts waiting changed
     };
 
-    // Leaving the Pack tab puts the gift away: today's pack (as flipped) or the empty
-    // table and its panel are there on return. (Under the Board the scene is shut down
-    // and re-deals on Ready; under Cards or Trades it only sleeps, so deal now.)
+    // Leaving the Pack tab puts the gift away once it's all flipped: today's pack (as flipped)
+    // or the empty table and its panel are there on return. (Under the Board the scene is shut
+    // down and re-deals on Ready; under Cards or Trades it only sleeps, so deal now.)
     useEffect(() =>
     {
-        if (active || !gift)
+        if (active || !gift || !allFlipped(gift.cards, gift.revealed))
         {
             return;
         }
@@ -143,20 +144,22 @@ export function usePackTable (active: boolean)
         }
     };
 
-    // At the next 00:00 UTC today's pack is yesterday's: offer the new one.
+    // At the next 00:00 UTC today's pack is yesterday's: offer the new one. A pack with cards
+    // still face down stays; once it's flipped, "Open next pack" under it offers the new one.
+    const expiresAt = pack?.expiresAt;
     useEffect(() =>
     {
-        if (!pack || pack.expiresAt === Infinity)
+        if (expiresAt === undefined || expiresAt === Infinity)
         {
             return;
         }
         const timer = setTimeout(() =>
         {
-            setPack(null);
+            setPack(p => (p && p.expiresAt === expiresAt && allFlipped(p.cards, p.revealed) ? null : p));
             refreshMe();
-        }, Math.max(0, pack.expiresAt - Date.now()));
+        }, Math.max(0, expiresAt - Date.now()));
         return () => clearTimeout(timer);
-    }, [pack, refreshMe]);
+    }, [expiresAt, refreshMe]);
 
     // Coming back to the Pack tab re-deals what was on the table (if anything).
     useBridgeEvent(PackOpenEvents.Ready, () =>
